@@ -668,6 +668,30 @@ class ProtobufJavaPluginTest extends Specification {
   }
 
   @Unroll
+  void "test native tools stay up-to-date when the Java executable changes [gradle #gradleVersion]"() {
+    given: "native protoc, a native gRPC plugin and an unused JAR plugin"
+    File projectDir = ProtobufPluginTestHelper.projectBuilder(this, 'testProject')
+      .copyDirs('testProjectBase', 'testProject')
+      .build()
+    File buildFile = new File(projectDir, "build.gradle")
+    buildFile.append('\nprotobuf { plugins { unused { path = "unused.jar" } } }')
+    GradleRunner runner = ProtobufPluginTestHelper.getGradleRunner(
+      projectDir, gradleVersion, "generateProto", "generateGrpcProto")
+    runner.build()
+
+    when: "only the Java executable changes"
+    buildFile.append('\nprotobuf { javaExecutablePath.set("/unused/java") }')
+    BuildResult result = runner.build()
+
+    then: "neither task needs to run again"
+    result.task(":generateProto").outcome == TaskOutcome.UP_TO_DATE
+    result.task(":generateGrpcProto").outcome == TaskOutcome.UP_TO_DATE
+
+    where:
+    gradleVersion << GRADLE_VERSIONS
+  }
+
+  @Unroll
   void "test proto generation fails when java executable is invalid [gradle #gradleVersion]"() {
     given: "project from testProject"
     File projectDir = ProtobufPluginTestHelper.projectBuilder(this, 'testProjectConfigureJavaExecutable')

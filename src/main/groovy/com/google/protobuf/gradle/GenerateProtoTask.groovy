@@ -173,7 +173,7 @@ public abstract class GenerateProtoTask extends DefaultTask {
   private final ProjectLayout projectLayout = project.layout
   private final ToolsLocator toolsLocator = project.extensions.findByType(ProtobufExtension).tools
 
-  @Input
+  @Internal("Handled as input via getJavaExecutablePathForCaching()")
   final Property<String> javaExecutablePath = objectFactory.property(String)
           .convention(project.extensions.findByType(ProtobufExtension).javaExecutablePath)
 
@@ -339,6 +339,20 @@ public abstract class GenerateProtoTask extends DefaultTask {
         .collect { ExecutableLocator locator -> locator.path != null ? locator.path : locator.artifactFiles }
     }
     return objectFactory.fileCollection().from(executables)
+  }
+
+  /** Only JAR trampolines use the Java executable. */
+  @Optional
+  @Input
+  protected Provider<String> getJavaExecutablePathForCaching() {
+    for (ExecutableLocator locator : allExecutableLocators) {
+      // Check the declared extension without resolving release artifacts on a cache hit.
+      String extension = locator.artifact != null ? ToolsLocator.artifactParts(locator.artifact).last() : null
+      if (locator.path?.endsWith(JAR_SUFFIX) || extension == 'jar' || extension?.endsWith(JAR_SUFFIX)) {
+        return javaExecutablePath
+      }
+    }
+    return providerFactory.provider { null }
   }
 
   private List<ExecutableLocator> getReleaseExecutableLocators() {
